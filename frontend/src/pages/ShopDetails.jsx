@@ -20,6 +20,7 @@ export default function ShopDetails() {
   const [search,    setSearch]    = useState('');
   const [catFilter, setCatFilter] = useState('All');
   const [showQR,    setShowQR]    = useState(false);
+  const [shopImgErr, setShopImgErr] = useState(false);
 
   useEffect(() => {
     getShop(id)
@@ -58,10 +59,10 @@ export default function ShopDetails() {
           <div className="flex gap-4 items-start">
             {/* Shop image / icon */}
             <div className="w-16 h-16 rounded-lg bg-gray-100 overflow-hidden shrink-0 flex items-center justify-center">
-              {shop.shopImage
-                ? <img src={getImageUrl(shop.shopImage)} alt={shop.shopName} className="w-full h-full object-cover" />
-                : <span className="text-3xl">{icon}</span>
-              }
+              {shop.shopImage && !shopImgErr
+  ? <img src={getImageUrl(shop.shopImage)} alt={shop.shopName} className="w-full h-full object-cover" onError={() => setShopImgErr(true)} />
+  : <span className="text-3xl">{icon}</span>
+}
             </div>
 
             <div className="flex-1 min-w-0">
