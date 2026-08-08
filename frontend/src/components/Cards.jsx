@@ -4,6 +4,7 @@ import { useCart } from '../context/CartContext';
 import { getImageUrl, formatPrice, calculateDistance, formatDistance, SHOP_CATEGORY_ICONS } from '../utils/helpers';
 
 export function ShopCard({ shop, userLocation }) {
+  const [imgError, setImgError] = useState(false);
   const icon = SHOP_CATEGORY_ICONS[shop.category] || '🏪';
   const img  = getImageUrl(shop.shopImage);
   const dist = userLocation
@@ -13,10 +14,15 @@ export function ShopCard({ shop, userLocation }) {
   return (
     <Link to={`/shop/${shop._id}`} className="block bg-white border border-gray-200 rounded-lg hover:border-blue-400 hover:shadow-md transition-all">
       <div className="h-36 bg-gray-100 rounded-t-lg overflow-hidden flex items-center justify-center">
-        {img
-          ? <img src={img} alt={shop.shopName} className="w-full h-full object-cover" />
-          : <span className="text-4xl">{icon}</span>
-        }
+       {img && !imgError
+  ? <img
+      src={img}
+      alt={shop.shopName}
+      className="w-full h-full object-cover"
+      onError={() => setImgError(true)}
+    />
+  : <span className="text-4xl">{icon}</span>
+}
       </div>
       <div className="p-3">
         <div className="flex items-start justify-between gap-1">
@@ -51,6 +57,7 @@ export function ShopCard({ shop, userLocation }) {
 }
 
 export function ProductCard({ product, shop }) {
+  const [imgError, setImgError] = useState(false);
   const { addToCart, cartItems, updateQuantity, removeFromCart } = useCart();
   const [added, setAdded] = useState(false);
   const img      = getImageUrl(product.image);
@@ -70,10 +77,15 @@ export function ProductCard({ product, shop }) {
   return (
     <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
       <div className="relative h-32 bg-gray-50 flex items-center justify-center">
-        {img
-          ? <img src={img} alt={product.name} className="w-full h-full object-cover" />
-          : <span className="text-3xl text-gray-300">📦</span>
-        }
+      {img && !imgError
+  ? <img
+      src={img}
+      alt={product.name}
+      className="w-full h-full object-cover"
+      onError={() => setImgError(true)}
+    />
+  : <span className="text-3xl text-gray-300">📦</span>
+}
         {discount && (
           <span className="absolute top-1.5 left-1.5 bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
             {discount}% off
