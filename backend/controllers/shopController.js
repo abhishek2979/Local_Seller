@@ -113,8 +113,8 @@ exports.updateShop = async (req, res, next) => {
       updateData['paymentMethods.cashOnDelivery'] = cashOnDelivery === 'true' || cashOnDelivery === true;
 
     if (req.files) {
-      if (req.files.shopImage) updateData.shopImage                    = `/uploads/${req.files.shopImage[0].filename}`;
-      if (req.files.qrCode)   updateData['paymentMethods.qrCode']     = `/uploads/${req.files.qrCode[0].filename}`;
+     if (req.files.shopImage) updateData.shopImage                = req.files.shopImage[0].path;
+if (req.files.qrCode)   updateData['paymentMethods.qrCode'] = req.files.qrCode[0].path;
     }
 
     shop = await Shop.findByIdAndUpdate(req.params.id, updateData, { new: true, runValidators: true });

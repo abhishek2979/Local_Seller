@@ -78,7 +78,7 @@ exports.updateProduct = async (req, res, next) => {
     if (unit !== undefined)        updateData.unit        = unit;
     if (stock !== undefined)       updateData.stock       = Number(stock);
     if (isAvailable !== undefined) updateData.isAvailable = isAvailable;
-    if (req.file)                  updateData.image       = `/uploads/${req.file.filename}`;
+    if (req.file) updateData.image = req.file.path;
 
     product = await Product.findByIdAndUpdate(req.params.id, updateData, {
       new: true,
