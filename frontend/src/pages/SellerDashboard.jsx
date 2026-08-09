@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { getMyShop, toggleShop } from '../api/shopAPI';
+import { useNavigate } from 'react-router-dom';
+import { getMyShop, toggleShop, updateShop, deleteShop } from '../api/shopAPI';
 import { getMyProducts, addProduct, updateProduct, deleteProduct, toggleProductAvailability, getSellerOrders, updateOrderStatus, getSellerStats } from '../api/productAPI';
+import { useAuth } from '../context/AuthContext';
 import { Loader, EmptyState, Spinner } from '../components/UI';
 import { formatPrice, getImageUrl, ORDER_STATUS_LABEL } from '../utils/helpers';
 import toast from 'react-hot-toast';
@@ -14,6 +16,8 @@ export default function SellerDashboard() {
   const [orders,   setOrders]   = useState([]);
   const [stats,    setStats]    = useState(null);
   const [loading,  setLoading]  = useState(true);
+  const { logout } = useAuth();
+  const navigate   = useNavigate();
 
   useEffect(() => { loadAll(); }, []);
 
@@ -67,7 +71,7 @@ export default function SellerDashboard() {
       </div>
 
       <div className="max-w-6xl mx-auto px-4 py-6">
-        {tab === 'overview' && <Overview stats={stats} shop={shop} />}
+     {tab === 'overview' && <Overview stats={stats} shop={shop} setShop={setShop} navigate={navigate} logout={logout} />}
         {tab === 'products' && <Products products={products} setProducts={setProducts} />}
         {tab === 'orders'   && <Orders   orders={orders}     setOrders={setOrders}   loadOrders={loadOrders} />}
       </div>
@@ -75,7 +79,79 @@ export default function SellerDashboard() {
   );
 }
 
-function Overview({ stats, shop }) {
+function Overview({ stats, shop, setShop, navigate, logout }) {
+const [showEdit,    setShowEdit]    = useState(false);
+  const [saving,      setSaving]      = useState(false);
+  const [deleting,    setDeleting]    = useState(false);
+  const [shopImgPrev, setShopImgPrev] = useState(null);
+  const [qrPrev,      setQrPrev]      = useState(null);
+  const shopImgRef = useRef();
+  const qrRef      = useRef();
+
+  const CATEGORIES = ['grocery','vegetables & fruits','dairy & bakery','meat & poultry','electronics','clothing & fashion','hardware & tools','pharmacy & health','stationery & books','restaurant & food','beauty & cosmetics','other'];
+
+  const [form, setForm] = useState({
+    shopName:       shop?.shopName              || '',
+    description:    shop?.description          || '',
+    category:       shop?.category              || '',
+    address:        shop?.location?.address    || '',
+    city:           shop?.location?.city       || '',
+    pincode:        shop?.location?.pincode    || '',
+    cashOnDelivery: shop?.paymentMethods?.cashOnDelivery ?? true,
+    shopImageFile:  null,
+    qrCodeFile:     null,
+  });
+
+  const h = e => {
+    const { name, value, type, checked } = e.target;
+    setForm(f => ({ ...f, [name]: type === 'checkbox' ? checked : value }));
+  };
+
+  const handleFile = (field, setter) => e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setForm(f => ({ ...f, [field]: file }));
+    setter(URL.createObjectURL(file));
+  };
+
+  const handleSave = async e => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const fd = new FormData();
+      ['shopName','description','category','address','city','pincode'].forEach(k => fd.append(k, form[k]));
+      fd.append('cashOnDelivery', form.cashOnDelivery);
+      if (form.shopImageFile) fd.append('shopImage', form.shopImageFile);
+      if (form.qrCodeFile)    fd.append('qrCode',    form.qrCodeFile);
+      const res = await updateShop(shop._id, fd);
+      setShop(res.data.data);
+      setShowEdit(false);
+      toast.success('Shop updated successfully');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Update failed');
+    } finally { setSaving(false); }
+  };
+
+  const handleDelete = async () => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${shop.shopName}"?\n\nThis will also delete all products. This cannot be undone.`
+    );
+    if (!confirmed) return;
+    setDeleting(true);
+    try {
+      await deleteShop(shop._id);
+      toast.success('Shop deleted');
+      logout();
+      navigate('/');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Delete failed');
+      setDeleting(false);
+    }
+  };
+
+
+
+
   const cards = [
     { label: 'Total Orders', value: stats?.totalOrders || 0 },
     { label: 'Pending',      value: stats?.pending     || 0 },
@@ -93,7 +169,19 @@ function Overview({ stats, shop }) {
         ))}
       </div>
       <div className="bg-white border border-gray-200 rounded-lg p-5">
-        <h3 className="font-semibold text-gray-800 mb-3 text-sm">Shop Details</h3>
+       <div className="flex items-center justify-between mb-3">
+  <h3 className="font-semibold text-gray-800 text-sm">Shop Details</h3>
+  <button
+    onClick={() => setShowEdit(true)}
+    className="text-xs px-3 py-1.5 border border-blue-300 text-blue-600 rounded-md hover:bg-blue-50 transition-colors font-medium"
+  >
+    Edit Shop
+  </button>
+</div>
+
+
+
+
         <div className="grid sm:grid-cols-2 gap-3 text-sm">
           {[['Shop Name', shop?.shopName], ['Category', shop?.category], ['Address', shop?.location?.address], ['City', shop?.location?.city],
             ['Cash on Delivery', shop?.paymentMethods?.cashOnDelivery ? 'Yes' : 'No'], ['QR Payment', shop?.paymentMethods?.qrCode ? 'Enabled' : 'Not set']
@@ -110,10 +198,90 @@ function Overview({ stats, shop }) {
             <img src={getImageUrl(shop.paymentMethods.qrCode)} alt="QR" className="w-28 h-28 object-contain border rounded" />
           </div>
         )}
+
+ 
+        {/* Delete shop */}
+        <div className="mt-5 pt-4 border-t border-gray-100">
+          <p className="text-xs text-gray-500 mb-2">Danger Zone</p>
+          <button
+            onClick={handleDelete}
+            disabled={deleting}
+            className="px-4 py-2 border border-red-300 text-red-600 text-xs font-medium rounded-md hover:bg-red-50 transition-colors disabled:opacity-60"
+          >
+            {deleting ? 'Deleting...' : 'Delete This Shop'}
+          </button>
+          <p className="text-[11px] text-gray-400 mt-1">This will permanently delete your shop and all its products.</p>
+        </div>
       </div>
+
+      {/* Edit Shop Modal */}
+      {showEdit && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
+            <h3 className="font-semibold text-gray-900 mb-4">Edit Shop</h3>
+            <form onSubmit={handleSave} className="space-y-3">
+              <LInput label="Shop Name *" name="shopName" value={form.shopName} onChange={h} required />
+              <div>
+                <label className="text-xs font-medium text-gray-600 block mb-1">Category *</label>
+                <select name="category" value={form.category} onChange={h} required
+                  className="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:border-blue-500 outline-none">
+                  {CATEGORIES.map(c => <option key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-gray-600 block mb-1">Description</label>
+                <textarea name="description" value={form.description} onChange={h} rows={2}
+                  className="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:border-blue-500 outline-none resize-none" />
+              </div>
+              <LInput label="Address" name="address" value={form.address} onChange={h} />
+              <div className="grid grid-cols-2 gap-3">
+                <LInput label="City"    name="city"    value={form.city}    onChange={h} />
+                <LInput label="Pincode" name="pincode" value={form.pincode} onChange={h} />
+              </div>
+              <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                <input type="checkbox" name="cashOnDelivery" checked={form.cashOnDelivery} onChange={h} className="accent-blue-600" />
+                Cash on Delivery
+              </label>
+              <div>
+                <label className="text-xs font-medium text-gray-600 block mb-1">Shop Image</label>
+                <div onClick={() => shopImgRef.current?.click()}
+                  className="border-2 border-dashed border-gray-300 rounded p-3 text-center cursor-pointer hover:border-blue-400 transition-colors">
+                  {shopImgPrev
+                    ? <img src={shopImgPrev} alt="" className="h-16 mx-auto object-cover rounded" />
+                    : shop?.shopImage
+                    ? <img src={getImageUrl(shop.shopImage)} alt="" className="h-16 mx-auto object-cover rounded" onError={e => e.target.style.display='none'} />
+                    : <p className="text-xs text-gray-400 py-2">Click to upload new shop image</p>}
+                </div>
+                <input ref={shopImgRef} type="file" accept="image/*" className="hidden" onChange={handleFile('shopImageFile', setShopImgPrev)} />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-gray-600 block mb-1">QR Code for Payment</label>
+                <div onClick={() => qrRef.current?.click()}
+                  className="border-2 border-dashed border-gray-300 rounded p-3 text-center cursor-pointer hover:border-blue-400 transition-colors">
+                  {qrPrev
+                    ? <img src={qrPrev} alt="" className="h-20 mx-auto object-contain" />
+                    : shop?.paymentMethods?.qrCode
+                    ? <img src={getImageUrl(shop.paymentMethods.qrCode)} alt="" className="h-20 mx-auto object-contain" onError={e => e.target.style.display='none'} />
+                    : <p className="text-xs text-gray-400 py-2">Click to upload QR code</p>}
+                </div>
+                <input ref={qrRef} type="file" accept="image/*" className="hidden" onChange={handleFile('qrCodeFile', setQrPrev)} />
+              </div>
+              <div className="flex gap-2 pt-2">
+                <button type="button" onClick={() => setShowEdit(false)}
+                  className="flex-1 py-2 border border-gray-300 text-gray-600 text-sm rounded hover:bg-gray-50">Cancel</button>
+                <button type="submit" disabled={saving}
+                  className="flex-1 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-700 disabled:opacity-60 flex items-center justify-center gap-1">
+                  {saving ? <><Spinner size={14} /> Saving...</> : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
-}
+}    
+
 
 function Products({ products, setProducts }) {
   const [showForm, setShowForm] = useState(false);

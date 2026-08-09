@@ -9,6 +9,7 @@ const {
   updateShop,
   toggleShopStatus,
   getMyShop,
+  deleteShop,
 } = require('../controllers/shopController');
 
 // Public routes
@@ -19,6 +20,7 @@ router.get('/nearby',        getNearbyShops);
 router.get('/my',            protect, authorize('seller'), getMyShop);
 router.put('/:id',           protect, authorize('seller'), uploadShopFiles, updateShop);
 router.patch('/:id/toggle',  protect, authorize('seller'), toggleShopStatus);
+router.delete('/:id',       protect, authorize('seller'), deleteShop);
 
 // Public single shop (must come after /my and /nearby)
 router.get('/:id',           getShop);

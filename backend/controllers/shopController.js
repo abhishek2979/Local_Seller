@@ -141,3 +141,21 @@ exports.toggleShopStatus = async (req, res, next) => {
     });
   } catch (err) { next(err); }
 };
+
+exports.deleteShop = async (req, res, next) => {
+  try {
+    const shop = await Shop.findById(req.params.id);
+    if (!shop) return next(new ErrorResponse('Shop not found', 404));
+
+    if (shop.seller.toString() !== req.user.id)
+      return next(new ErrorResponse('Access denied', 403));
+
+    // also delete all products belonging to this shop
+    const Product = require('../models/Product');
+    await Product.deleteMany({ shop: shop._id });
+
+    await shop.deleteOne();
+
+    res.json({ success: true, message: 'Shop deleted successfully' });
+  } catch (err) { next(err); }
+};
